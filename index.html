@@ -1,0 +1,945 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Builder Nights by ChronoAI</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #080808;
+      --surface: #111111;
+      --surface2: #181818;
+      --border: rgba(255,255,255,0.07);
+      --amber: #F59E0B;
+      --amber-dim: rgba(245,158,11,0.12);
+      --text: #FFFFFF;
+      --muted: #9CA3AF;
+      --subtle: #374151;
+      --green: #10B981;
+      --red: #EF4444;
+    }
+
+    html, body {
+      height: 100%; width: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      overflow: hidden;
+    }
+
+    /* Grid texture */
+    body::before {
+      content: '';
+      position: fixed; inset: 0;
+      background-image:
+        linear-gradient(rgba(255,255,255,0.018) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.018) 1px, transparent 1px);
+      background-size: 56px 56px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* Progress bar */
+    .progress-bar {
+      position: fixed; top: 0; left: 0; height: 2px;
+      background: var(--amber);
+      transition: width 0.4s cubic-bezier(0.4,0,0.2,1);
+      z-index: 200;
+    }
+
+    /* Language toggle */
+    .lang-toggle {
+      position: fixed; top: 28px; right: 36px;
+      z-index: 100;
+      display: flex; align-items: center; gap: 3px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 100px;
+      padding: 3px;
+    }
+    .lang-btn {
+      padding: 5px 14px;
+      border-radius: 100px; border: none;
+      cursor: pointer;
+      font-family: 'Inter', sans-serif;
+      font-size: 12px; font-weight: 600;
+      transition: all 0.2s ease;
+      background: transparent;
+      color: var(--muted);
+    }
+    .lang-btn.active { background: var(--amber); color: #000; }
+
+    /* Deck */
+    .deck { width: 100vw; height: 100vh; position: relative; z-index: 1; }
+
+    /* Slides */
+    .slide {
+      position: absolute; inset: 0;
+      display: flex; flex-direction: column; justify-content: center;
+      padding: 60px 80px;
+      opacity: 0; pointer-events: none;
+      transition: opacity 0.45s cubic-bezier(0.4,0,0.2,1), transform 0.45s cubic-bezier(0.4,0,0.2,1);
+      transform: translateX(32px);
+    }
+    .slide.active {
+      opacity: 1; pointer-events: all;
+      transform: translateX(0);
+    }
+    .slide.exit {
+      opacity: 0; transform: translateX(-32px);
+    }
+
+    /* Slide children animate in */
+    .slide.active .anim { animation: fadeUp 0.5s ease forwards; opacity: 0; }
+    .slide.active .anim:nth-child(1) { animation-delay: 0.06s; }
+    .slide.active .anim:nth-child(2) { animation-delay: 0.12s; }
+    .slide.active .anim:nth-child(3) { animation-delay: 0.18s; }
+    .slide.active .anim:nth-child(4) { animation-delay: 0.24s; }
+    .slide.active .anim:nth-child(5) { animation-delay: 0.30s; }
+    .slide.active .anim:nth-child(6) { animation-delay: 0.36s; }
+    .slide.active .anim:nth-child(7) { animation-delay: 0.42s; }
+    .slide.active .anim:nth-child(8) { animation-delay: 0.48s; }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(14px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Slide # */
+    .slide-label {
+      position: absolute; top: 36px; left: 80px;
+      font-size: 11px; font-weight: 600; letter-spacing: 0.12em;
+      text-transform: uppercase; color: var(--subtle);
+    }
+
+    /* Amber glow top-right decorative */
+    .slide::after {
+      content: '';
+      position: absolute; top: -180px; right: -180px;
+      width: 500px; height: 500px; border-radius: 50%;
+      background: radial-gradient(circle, rgba(245,158,11,0.05) 0%, transparent 70%);
+      pointer-events: none;
+    }
+
+    /* Navigation */
+    .nav {
+      position: fixed; bottom: 36px;
+      left: 0; right: 0;
+      display: flex; align-items: center; justify-content: center;
+      gap: 28px; z-index: 100;
+    }
+    .nav-btn {
+      width: 40px; height: 40px; border-radius: 50%;
+      border: 1px solid var(--border);
+      background: var(--surface2);
+      color: var(--muted);
+      cursor: pointer; display: flex; align-items: center; justify-content: center;
+      transition: all 0.2s ease; font-size: 14px;
+    }
+    .nav-btn:hover { border-color: var(--amber); color: var(--amber); }
+    .nav-btn:disabled { opacity: 0.3; cursor: default; }
+    .dots { display: flex; gap: 7px; align-items: center; }
+    .dot {
+      width: 5px; height: 5px; border-radius: 50%;
+      background: var(--subtle); transition: all 0.25s ease; cursor: pointer;
+    }
+    .dot.active { width: 22px; border-radius: 3px; background: var(--amber); }
+
+    /* ─── TYPOGRAPHY ─── */
+    .eyebrow {
+      font-size: 11px; font-weight: 700; letter-spacing: 0.14em;
+      text-transform: uppercase; color: var(--amber);
+      margin-bottom: 14px;
+    }
+    h1 {
+      font-size: clamp(52px, 7vw, 88px);
+      font-weight: 900; line-height: 1.0; letter-spacing: -0.03em;
+    }
+    h2 {
+      font-size: clamp(28px, 3.8vw, 50px);
+      font-weight: 800; line-height: 1.1; letter-spacing: -0.025em;
+    }
+    h3 {
+      font-size: clamp(17px, 2vw, 22px);
+      font-weight: 700; line-height: 1.25;
+    }
+    p.body {
+      font-size: clamp(14px, 1.4vw, 17px);
+      line-height: 1.75; color: var(--muted);
+    }
+    .amber { color: var(--amber); }
+    .white { color: var(--text); }
+    .muted { color: var(--muted); }
+
+    /* ─── COMPONENTS ─── */
+    .tag {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 3px 11px; border-radius: 100px;
+      font-size: 11px; font-weight: 700; letter-spacing: 0.04em;
+      background: var(--amber-dim); color: var(--amber);
+      border: 1px solid rgba(245,158,11,0.25);
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px 24px;
+    }
+    .card-amber {
+      background: rgba(245,158,11,0.05);
+      border-color: rgba(245,158,11,0.2);
+    }
+
+    .quote {
+      font-size: clamp(18px, 2.2vw, 28px);
+      font-weight: 700; line-height: 1.35;
+      border-left: 3px solid var(--amber);
+      padding-left: 20px;
+      color: var(--text);
+    }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: start; }
+    .two-col-wide { display: grid; grid-template-columns: 1.15fr 1fr; gap: 52px; align-items: center; }
+
+    .list { display: flex; flex-direction: column; gap: 10px; list-style: none; }
+    .list li {
+      display: flex; align-items: flex-start; gap: 10px;
+      font-size: clamp(13px, 1.3vw, 15px); color: var(--muted); line-height: 1.55;
+    }
+    .list li .arr { color: var(--amber); font-weight: 700; flex-shrink: 0; margin-top: 1px; }
+
+    .agenda-row {
+      display: flex; gap: 18px;
+      padding: 10px 0; border-bottom: 1px solid var(--border);
+    }
+    .agenda-row:last-child { border-bottom: none; padding-bottom: 0; }
+    .agenda-time { font-size: 12px; font-weight: 700; color: var(--amber); min-width: 54px; padding-top: 2px; }
+    .agenda-title { font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 2px; }
+    .agenda-desc { font-size: 12px; color: var(--muted); line-height: 1.4; }
+
+    .pill {
+      display: inline-flex; align-items: center; gap: 5px;
+      font-size: 11px; font-weight: 700; padding: 3px 10px; border-radius: 100px;
+    }
+    .pill.green { background: rgba(16,185,129,0.12); color: #10B981; }
+    .pill.amber { background: rgba(245,158,11,0.12); color: var(--amber); }
+    .pill.red   { background: rgba(239,68,68,0.12);  color: #EF4444; }
+
+    .stat-val {
+      font-size: clamp(32px, 4vw, 52px);
+      font-weight: 900; color: var(--amber); line-height: 1;
+      margin-bottom: 4px;
+    }
+    .stat-lbl { font-size: 12px; color: var(--muted); font-weight: 500; }
+
+    .divider { height: 1px; background: var(--border); margin: 16px 0; }
+
+    .speaker-row {
+      display: flex; align-items: center; gap: 11px;
+      padding: 10px 14px;
+      background: var(--surface2);
+      border-radius: 10px; border: 1px solid var(--border);
+    }
+    .speaker-icon {
+      width: 32px; height: 32px; border-radius: 50%;
+      background: var(--amber-dim);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 14px; flex-shrink: 0;
+    }
+    .speaker-name { font-size: 13px; font-weight: 600; color: var(--text); }
+    .speaker-role { font-size: 11px; color: var(--muted); }
+
+    /* ─── LANGUAGE ─── */
+    body:not(.zh) .zh { display: none !important; }
+    body.zh .en { display: none !important; }
+
+    /* ─── MOBILE ─── */
+    @media (max-width: 768px) {
+      .slide { padding: 52px 24px 80px; }
+      .slide-label { left: 24px; }
+      .two-col, .two-col-wide, .grid-2 { grid-template-columns: 1fr; gap: 20px; }
+      .grid-3 { grid-template-columns: 1fr 1fr; }
+      .lang-toggle { top: 14px; right: 14px; }
+      h1 { font-size: clamp(40px, 10vw, 60px); }
+      h2 { font-size: clamp(24px, 7vw, 36px); }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Progress bar -->
+  <div class="progress-bar" id="progress"></div>
+
+  <!-- Language toggle -->
+  <div class="lang-toggle">
+    <button class="lang-btn active" id="btn-en" onclick="setLang('en')">EN</button>
+    <button class="lang-btn" id="btn-zh" onclick="setLang('zh')">中文</button>
+  </div>
+
+  <!-- Deck -->
+  <div class="deck">
+
+    <!-- ══════════════════════════════════════
+         SLIDE 1 · COVER
+    ══════════════════════════════════════ -->
+    <div class="slide active" id="slide-0">
+      <span class="slide-label en">01 / 08 · Proposal for Fan</span>
+      <span class="slide-label zh">01 / 08 · 致 Fan 的提案</span>
+
+      <div class="anim" style="margin-bottom: 12px;">
+        <span class="tag">
+          <span class="en">ChronoAI · Singapore</span>
+          <span class="zh">ChronoAI · 新加坡</span>
+        </span>
+      </div>
+
+      <div class="anim" style="margin-bottom: 24px;">
+        <h1>
+          Builder<br/>
+          <span class="amber">Nights.</span>
+        </h1>
+      </div>
+
+      <div class="anim" style="max-width: 580px; margin-bottom: 48px;">
+        <p class="body en">A monthly gathering for Singapore's AI builders — live demos, one honest debate, and the people who are actually shipping things. No pitches. No slides. Just the work.</p>
+        <p class="body zh">每月一次，专为新加坡 AI 创造者而设的聚会——现场演示、一场真实辩论，以及真正在做产品的人。没有路演，没有 PPT，只有真实的作品。</p>
+      </div>
+
+      <div class="anim" style="display:flex; gap: 32px; flex-wrap: wrap;">
+        <div>
+          <div class="stat-val">50</div>
+          <div class="stat-lbl en">Curated builders per night</div>
+          <div class="stat-lbl zh">每期精选创造者</div>
+        </div>
+        <div>
+          <div class="stat-val">1×</div>
+          <div class="stat-lbl en">Monthly · Every Thursday</div>
+          <div class="stat-lbl zh">每月一次 · 每周四</div>
+        </div>
+        <div>
+          <div class="stat-val">Free</div>
+          <div class="stat-lbl en">Always free to attend</div>
+          <div class="stat-lbl zh">永久免费参加</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════════
+         SLIDE 2 · THE GAP
+    ══════════════════════════════════════ -->
+    <div class="slide" id="slide-1">
+      <span class="slide-label en">02 / 08 · The Gap</span>
+      <span class="slide-label zh">02 / 08 · 空白之处</span>
+
+      <div class="two-col-wide">
+        <div>
+          <div class="anim">
+            <p class="eyebrow en">The problem we're solving</p>
+            <p class="eyebrow zh">我们正在解决的问题</p>
+          </div>
+          <div class="anim" style="margin-bottom: 24px;">
+            <h2 class="en">Singapore's AI builders are building. Almost none of them are <span class="amber">launching.</span></h2>
+            <h2 class="zh">新加坡的 AI 创造者都在构建产品。但几乎没有人真正<span class="amber">发布</span>了它们。</h2>
+          </div>
+          <div class="anim">
+            <p class="body en">There's no shortage of AI events. Panels, demos, happy hours, hackathons. But almost all of them are organised around a platform, a sponsor, or a brand. Builders show up, sit down, listen, and leave.</p>
+            <p class="body zh">新加坡不缺 AI 活动——论坛、演示、交流会、黑客松。但几乎所有活动都围绕平台、赞助商或品牌而设计。创造者们来了、坐下、听完、离开。</p>
+          </div>
+          <div class="anim" style="margin-top: 20px;">
+            <p class="body en"><strong class="white">Nobody is covering what happens between "I built something" and "people are using it."</strong> That gap — the launch, the pricing, the first user, the distribution — is where most AI products die.</p>
+            <p class="body zh"><strong class="white">没有人关注"我做了一个东西"到"有人在使用它"之间发生了什么。</strong>正是在这个空白——发布、定价、第一个用户、分发渠道——大多数 AI 产品悄然消亡。</p>
+          </div>
+        </div>
+
+        <div class="anim">
+          <div style="display: flex; flex-direction: column; gap: 10px;">
+            <div class="card" style="border-left: 3px solid var(--subtle);">
+              <div style="font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.08em;">
+                <span class="en">What exists</span><span class="zh">现有活动类型</span>
+              </div>
+              <ul class="list">
+                <li><span class="arr">→</span><span class="en">Vendor panels & keynotes</span><span class="zh">厂商论坛与主题演讲</span></li>
+                <li><span class="arr">→</span><span class="en">Platform-sponsored meetups</span><span class="zh">平台赞助的交流会</span></li>
+                <li><span class="arr">→</span><span class="en">Hackathons with no follow-through</span><span class="zh">没有后续跟进的黑客松</span></li>
+                <li><span class="arr">→</span><span class="en">Demo nights (show, then leave)</span><span class="zh">演示之夜（演示完就结束）</span></li>
+              </ul>
+            </div>
+            <div class="card card-amber">
+              <div style="font-size: 12px; font-weight: 700; color: var(--amber); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.08em;">
+                <span class="en">What's missing</span><span class="zh">缺失的部分</span>
+              </div>
+              <ul class="list">
+                <li><span class="arr">→</span><span class="en">Build → Launch: the honest journey</span><span class="zh">构建 → 发布：真实的旅程</span></li>
+                <li><span class="arr">→</span><span class="en">Real failures, openly shared</span><span class="zh">真实的失败，公开分享</span></li>
+                <li><span class="arr">→</span><span class="en">Community with memory & continuity</span><span class="zh">有记忆与延续性的社区</span></li>
+                <li><span class="arr">→</span><span class="en">Practitioners who show their own work</span><span class="zh">展示自身作品的实践者</span></li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════════
+         SLIDE 3 · WHAT IT IS
+    ══════════════════════════════════════ -->
+    <div class="slide" id="slide-2">
+      <span class="slide-label en">03 / 08 · What Builder Nights Is</span>
+      <span class="slide-label zh">03 / 08 · Builder Nights 是什么</span>
+
+      <div class="anim" style="margin-bottom: 6px;">
+        <p class="eyebrow en">The format</p>
+        <p class="eyebrow zh">活动形式</p>
+      </div>
+      <div class="anim" style="margin-bottom: 32px;">
+        <h2 class="en">One debate. Real demos. <span class="amber">One community.</span></h2>
+        <h2 class="zh">一场辩论。真实演示。<span class="amber">一个社区。</span></h2>
+      </div>
+
+      <div class="anim grid-3" style="margin-bottom: 24px;">
+        <div class="card" style="border-top: 2px solid var(--amber);">
+          <div style="font-size: 20px; margin-bottom: 10px;">🔥</div>
+          <h3 style="margin-bottom: 8px;" class="en">The Debate</h3>
+          <h3 style="margin-bottom: 8px;" class="zh">真实辩论</h3>
+          <p style="font-size: 13px; color: var(--muted); line-height: 1.55;" class="en">One hot topic. Three practitioners who genuinely disagree. No verdict — the tension is the point.</p>
+          <p style="font-size: 13px; color: var(--muted); line-height: 1.55;" class="zh">一个热门话题。三位观点真正不同的实践者。没有结论——张力本身就是意义所在。</p>
+        </div>
+        <div class="card" style="border-top: 2px solid var(--amber);">
+          <div style="font-size: 20px; margin-bottom: 10px;">⚡</div>
+          <h3 style="margin-bottom: 8px;" class="en">Live Demos</h3>
+          <h3 style="margin-bottom: 8px;" class="zh">现场演示</h3>
+          <p style="font-size: 13px; color: var(--muted); line-height: 1.55;" class="en">3 community builders demo what they're shipping. Must work live. Must include what broke. No slides.</p>
+          <p style="font-size: 13px; color: var(--muted); line-height: 1.55;" class="zh">3 位社区创造者演示他们正在发布的产品。必须现场运行。必须包含哪里出了问题。没有 PPT。</p>
+        </div>
+        <div class="card" style="border-top: 2px solid var(--amber);">
+          <div style="font-size: 20px; margin-bottom: 10px;">🤝</div>
+          <h3 style="margin-bottom: 8px;" class="en">The Community</h3>
+          <h3 style="margin-bottom: 8px;" class="zh">社区延续</h3>
+          <p style="font-size: 13px; color: var(--muted); line-height: 1.55;" class="en">Every attendee joins a WhatsApp community. The conversation continues. Builder Nights is a home, not an event.</p>
+          <p style="font-size: 13px; color: var(--muted); line-height: 1.55;" class="zh">每位参与者都加入 WhatsApp 社区。对话持续进行。Builder Nights 是一个家，而不只是一场活动。</p>
+        </div>
+      </div>
+
+      <div class="anim">
+        <div class="card card-amber" style="display: flex; align-items: center; gap: 20px; flex-wrap: wrap;">
+          <div style="flex: 1; min-width: 200px;">
+            <div style="font-size: 13px; font-weight: 700; color: var(--amber); margin-bottom: 4px;" class="en">ChronoAI also demos.</div>
+            <div style="font-size: 13px; font-weight: 700; color: var(--amber); margin-bottom: 4px;" class="zh">ChronoAI 也会自己演示。</div>
+            <div style="font-size: 13px; color: var(--muted);" class="en">Every edition, we show one thing we built — including what broke. We're not just the host. We're a participant.</div>
+            <div style="font-size: 13px; color: var(--muted);" class="zh">每一期，我们都会展示我们自己做的一个东西——包括失败的地方。我们不只是主办方，我们也是参与者。</div>
+          </div>
+          <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+            <span class="pill amber">
+              <span class="en">50 curated spots</span>
+              <span class="zh">50 个精选名额</span>
+            </span>
+            <span class="pill green">
+              <span class="en">Always free</span>
+              <span class="zh">永久免费</span>
+            </span>
+            <span class="pill amber">
+              <span class="en">Approval-based</span>
+              <span class="zh">审核制</span>
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════════
+         SLIDE 4 · WHY CHRONOAI
+    ══════════════════════════════════════ -->
+    <div class="slide" id="slide-3">
+      <span class="slide-label en">04 / 08 · Why ChronoAI</span>
+      <span class="slide-label zh">04 / 08 · 为什么是 ChronoAI</span>
+
+      <div class="two-col">
+        <div>
+          <div class="anim">
+            <p class="eyebrow en">The practitioner advantage</p>
+            <p class="eyebrow zh">实践者优势</p>
+          </div>
+          <div class="anim" style="margin-bottom: 24px;">
+            <h2 class="en">We don't just host this community. We <span class="amber">are</span> this community.</h2>
+            <h2 class="zh">我们不只是这个社区的主办方。我们<span class="amber">本身</span>就是社区的一部分。</h2>
+          </div>
+          <div class="anim">
+            <ul class="list">
+              <li><span class="arr">→</span><span class="en">Our technical team vibe codes every single day — not as an experiment, as a working practice</span><span class="zh">我们的技术团队每天都在进行 vibe coding——不是实验，而是日常工作方式</span></li>
+              <li><span class="arr">→</span><span class="en">Our marketing team runs entirely on AI automation — we bridge the gap between build and launch from experience</span><span class="zh">我们的市场团队完全依托 AI 自动化运作——我们从亲身经历中弥合构建与发布之间的差距</span></li>
+              <li><span class="arr">→</span><span class="en">We built Aevater — a 24/7 agentic AI research framework running in production. We know what it takes to keep an AI system alive</span><span class="zh">我们构建了 Aevater——一个在生产环境中运行的 24/7 智能 AI 研究框架。我们知道维持 AI 系统运转需要什么</span></li>
+              <li><span class="arr">→</span><span class="en">We show our own failures. No other event host in Singapore does that</span><span class="zh">我们展示自己的失败。新加坡没有其他活动主办方会这样做</span></li>
+            </ul>
+          </div>
+        </div>
+
+        <div>
+          <div class="anim">
+            <div style="font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 12px;" class="en">What we bring to every edition</div>
+            <div style="font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 12px;" class="zh">我们为每期活动带来的</div>
+            <div style="display: flex; flex-direction: column; gap: 8px;">
+              <div class="card">
+                <div style="font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 3px;" class="en">🏠 The venue</div>
+                <div style="font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 3px;" class="zh">🏠 场地</div>
+                <div style="font-size: 12px; color: var(--muted);" class="en">Our office. No logistics cost. No third-party dependency.</div>
+                <div style="font-size: 12px; color: var(--muted);" class="zh">我们的办公室。无后勤成本。无第三方依赖。</div>
+              </div>
+              <div class="card">
+                <div style="font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 3px;" class="en">🎯 The curation</div>
+                <div style="font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 3px;" class="zh">🎯 精心筛选</div>
+                <div style="font-size: 12px; color: var(--muted);" class="en">Every attendee approved. The quality of the room is our responsibility.</div>
+                <div style="font-size: 12px; color: var(--muted);" class="zh">每位参与者均经审核。房间里的质量是我们的责任。</div>
+              </div>
+              <div class="card">
+                <div style="font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 3px;" class="en">📸 Content production</div>
+                <div style="font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 3px;" class="zh">📸 内容制作</div>
+                <div style="font-size: 12px; color: var(--muted);" class="en">Photos, recap writeup, social posts — all partners can use freely.</div>
+                <div style="font-size: 12px; color: var(--muted);" class="zh">照片、活动回顾、社交媒体帖子——所有合作伙伴可免费使用。</div>
+              </div>
+              <div class="card">
+                <div style="font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 3px;" class="en">💬 The community</div>
+                <div style="font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 3px;" class="zh">💬 社区</div>
+                <div style="font-size: 12px; color: var(--muted);" class="en">WhatsApp group maintained and active. Builder Nights doesn't end at 10PM.</div>
+                <div style="font-size: 12px; color: var(--muted);" class="zh">WhatsApp 群组持续维护运营。Builder Nights 不会在晚上 10 点结束。</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════════
+         SLIDE 5 · EDITION 1
+    ══════════════════════════════════════ -->
+    <div class="slide" id="slide-4">
+      <span class="slide-label en">05 / 08 · Edition 1</span>
+      <span class="slide-label zh">05 / 08 · 第一期</span>
+
+      <div class="two-col">
+        <div>
+          <div class="anim">
+            <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 14px;">
+              <span class="tag en">Edition 1 · April 2026</span>
+              <span class="tag zh">第一期 · 2026年4月</span>
+            </div>
+            <div class="quote en" style="margin-bottom: 20px;">"You can vibe code an app in a day. But can you actually launch it?"</div>
+            <div class="quote zh" style="margin-bottom: 20px;">"你可以在一天内用 AI 做出一款应用。但你真的能把它发布出去吗？"</div>
+          </div>
+
+          <div class="anim">
+            <p class="body en" style="margin-bottom: 16px;">The first edition sets the tone: this is the most honest AI event in Singapore. Every builder in the room has an opinion on this question. We put three of them on stage and let them argue.</p>
+            <p class="body zh" style="margin-bottom: 16px;">第一期定下基调：这是新加坡最真实的 AI 活动。房间里的每位创造者都对这个问题有看法。我们让其中三位上台，让他们好好辩一辩。</p>
+          </div>
+
+          <div class="anim">
+            <div style="font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 10px;" class="en">Debate panel (3 voices)</div>
+            <div style="font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 10px;" class="zh">辩论嘉宾（三种声音）</div>
+            <div style="display: flex; flex-direction: column; gap: 7px;">
+              <div class="speaker-row">
+                <div class="speaker-icon">🔴</div>
+                <div>
+                  <div class="speaker-name en">The Skeptic — a senior developer</div>
+                  <div class="speaker-name zh">质疑者——资深开发工程师</div>
+                  <div class="speaker-role en">Argues vibe coding produces unmaintainable software</div>
+                  <div class="speaker-role zh">认为 vibe coding 做出的是难以维护的软件</div>
+                </div>
+              </div>
+              <div class="speaker-row">
+                <div class="speaker-icon">🟢</div>
+                <div>
+                  <div class="speaker-name en">The Shipper — a founder who launched</div>
+                  <div class="speaker-name zh">行动者——已发布产品的创始人</div>
+                  <div class="speaker-role en">Has real user numbers. Built entirely with vibe coding tools.</div>
+                  <div class="speaker-role zh">有真实用户数据。完全用 vibe coding 工具构建。</div>
+                </div>
+              </div>
+              <div class="speaker-row">
+                <div class="speaker-icon">🟡</div>
+                <div>
+                  <div class="speaker-name en">The Builder — non-technical founder</div>
+                  <div class="speaker-name zh">探索者——非技术背景创始人</div>
+                  <div class="speaker-role en">First time building. Shipped something. Honest about what's next.</div>
+                  <div class="speaker-role zh">第一次构建产品。已发布。坦诚面对下一步的挑战。</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="anim">
+          <div style="font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 10px;" class="en">Full agenda</div>
+          <div style="font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 10px;" class="zh">完整议程</div>
+          <div style="display: flex; flex-direction: column;">
+            <div class="agenda-row">
+              <div class="agenda-time">7:00</div>
+              <div>
+                <div class="agenda-title en">Doors open · drinks · networking</div>
+                <div class="agenda-title zh">开门 · 饮品 · 交流</div>
+                <div class="agenda-desc en">Name badges include: "What I'm building right now"</div>
+                <div class="agenda-desc zh">姓名牌包含："我现在正在做什么"</div>
+              </div>
+            </div>
+            <div class="agenda-row">
+              <div class="agenda-time">7:30</div>
+              <div>
+                <div class="agenda-title en">🔥 The Debate (20 min)</div>
+                <div class="agenda-title zh">🔥 辩论环节（20 分钟）</div>
+                <div class="agenda-desc en">Fan moderates. No verdict. The tension is the point.</div>
+                <div class="agenda-desc zh">Fan 主持。没有结论。张力本身就是意义所在。</div>
+              </div>
+            </div>
+            <div class="agenda-row">
+              <div class="agenda-time">7:55</div>
+              <div>
+                <div class="agenda-title en">⚡ ChronoAI Honest 15</div>
+                <div class="agenda-title zh">⚡ ChronoAI 诚实的15分钟</div>
+                <div class="agenda-desc en">We demo one real build + the launch story. Both tech & marketing team on stage. What worked. What broke. Real numbers.</div>
+                <div class="agenda-desc zh">我们演示一个真实作品 + 发布故事。技术团队与市场团队同台。有效的部分，失败的部分，真实数字。</div>
+              </div>
+            </div>
+            <div class="agenda-row">
+              <div class="agenda-time">8:10</div>
+              <div>
+                <div class="agenda-title en">🎤 Community Demos × 3</div>
+                <div class="agenda-title zh">🎤 社区演示 × 3</div>
+                <div class="agenda-desc en">8 min each. Must work live. Must share "what broke." Builders show where they are: built/launched/traction.</div>
+                <div class="agenda-desc zh">每人8分钟。必须现场运行。必须分享"哪里出了问题"。创造者展示自己的阶段：已构建/已发布/有进展。</div>
+              </div>
+            </div>
+            <div class="agenda-row">
+              <div class="agenda-time">8:43</div>
+              <div>
+                <div class="agenda-title en">💬 Open Floor</div>
+                <div class="agenda-title zh">💬 开放讨论</div>
+                <div class="agenda-desc en">"What's stopping you from launching?" — audience asks, builders & ChronoAI answer from experience.</div>
+                <div class="agenda-desc zh">"是什么阻止你发布产品？"——观众提问，创造者与 ChronoAI 从经验出发回答。</div>
+              </div>
+            </div>
+            <div class="agenda-row">
+              <div class="agenda-time">9:00</div>
+              <div>
+                <div class="agenda-title en">🍻 Networking + WhatsApp onboarding</div>
+                <div class="agenda-title zh">🍻 交流 + 加入 WhatsApp 社区</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════════
+         SLIDE 6 · EDITION 2
+    ══════════════════════════════════════ -->
+    <div class="slide" id="slide-5">
+      <span class="slide-label en">06 / 08 · Edition 2</span>
+      <span class="slide-label zh">06 / 08 · 第二期</span>
+
+      <div class="two-col">
+        <div>
+          <div class="anim">
+            <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 14px;">
+              <span class="tag en">Edition 2 · May 2026</span>
+              <span class="tag zh">第二期 · 2026年5月</span>
+            </div>
+            <div class="quote en" style="margin-bottom: 20px;">"Building with AI is easy. Charging for it is the hard part. Why?"</div>
+            <div class="quote zh" style="margin-bottom: 20px;">"用 AI 构建很容易。向用户收费才是难点。为什么？"</div>
+          </div>
+
+          <div class="anim">
+            <p class="body en" style="margin-bottom: 16px;">Edition 1 asked: can you get it out the door? Edition 2 goes one step further — for the builders who launched, what does the path to actual revenue look like? We go deeper, the crowd gets more technical, and a new element arrives.</p>
+            <p class="body zh" style="margin-bottom: 16px;">第一期问的是：你能把它发布出去吗？第二期更进一步——对于那些已经发布了的创造者，通往真实营收的路是什么样的？我们深入探讨，内容更技术化，并引入新元素。</p>
+          </div>
+
+          <div class="anim">
+            <div style="font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 10px;" class="en">What's new in Edition 2</div>
+            <div style="font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 10px;" class="zh">第二期的新内容</div>
+            <div style="display: flex; flex-direction: column; gap: 8px;">
+              <div class="card card-amber">
+                <div style="font-size: 13px; font-weight: 700; color: var(--amber); margin-bottom: 4px;" class="en">🌟 Builder of the Month</div>
+                <div style="font-size: 13px; font-weight: 700; color: var(--amber); margin-bottom: 4px;" class="zh">🌟 本月创造者</div>
+                <div style="font-size: 12px; color: var(--muted);" class="en">A 5-min spotlight on one community member from the WhatsApp group — their journey since Edition 1, not just their product. Rewards community participation.</div>
+                <div style="font-size: 12px; color: var(--muted);" class="zh">5 分钟聚焦一位来自 WhatsApp 社区的成员——他们自第一期以来的历程，而不只是他们的产品。奖励社区参与。</div>
+              </div>
+              <div class="card">
+                <div style="font-size: 13px; font-weight: 700; color: var(--text); margin-bottom: 4px;" class="en">💸 API cost disclosure rule</div>
+                <div style="font-size: 13px; font-weight: 700; color: var(--text); margin-bottom: 4px;" class="zh">💸 API 成本披露规则</div>
+                <div style="font-size: 12px; color: var(--muted);" class="en">Every demo builder shares their estimated monthly API cost. Introduces commercial reality into the demos — no more ignoring the bill.</div>
+                <div style="font-size: 12px; color: var(--muted);" class="zh">每位演示创造者分享其估计的月度 API 成本。将商业现实引入演示——不再忽视账单。</div>
+              </div>
+              <div class="card">
+                <div style="font-size: 13px; font-weight: 700; color: var(--text); margin-bottom: 4px;" class="en">📊 ChronoAI's marketing stack</div>
+                <div style="font-size: 13px; font-weight: 700; color: var(--text); margin-bottom: 4px;" class="zh">📊 ChronoAI 的市场营销技术栈</div>
+                <div style="font-size: 12px; color: var(--muted);" class="en">The Honest 15 this edition = our distribution machine. How we use AI to find users, reach them, and convert them without a large team. Specific tools. Specific workflows. Real cost.</div>
+                <div style="font-size: 12px; color: var(--muted);" class="zh">本期的"诚实的15分钟"= 我们的分发机器。我们如何用 AI 在没有大团队的情况下找到用户、触达他们并完成转化。具体工具。具体工作流。真实成本。</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="anim">
+          <div style="font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 10px;" class="en">Full agenda</div>
+          <div style="font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 10px;" class="zh">完整议程</div>
+          <div style="display: flex; flex-direction: column;">
+            <div class="agenda-row">
+              <div class="agenda-time">7:00</div>
+              <div>
+                <div class="agenda-title en">Doors open · networking</div>
+                <div class="agenda-title zh">开门 · 交流</div>
+                <div class="agenda-desc en">Badges now: "What I'm building" + "Biggest AI failure this month"</div>
+                <div class="agenda-desc zh">姓名牌新增："本月最大的 AI 失败"</div>
+              </div>
+            </div>
+            <div class="agenda-row">
+              <div class="agenda-time">7:25</div>
+              <div>
+                <div class="agenda-title en">Edition 1 callback (2 min)</div>
+                <div class="agenda-title zh">第一期回顾（2 分钟）</div>
+                <div class="agenda-desc en">Reference what happened after. A connection made. A demo builder who got a follow-up. Prove the community is real.</div>
+                <div class="agenda-desc zh">回顾活动后发生了什么。一次促成的联结。一位收到后续机会的演示者。证明社区是真实的。</div>
+              </div>
+            </div>
+            <div class="agenda-row">
+              <div class="agenda-time">7:30</div>
+              <div>
+                <div class="agenda-title en">🔥 The Debate (20 min)</div>
+                <div class="agenda-title zh">🔥 辩论环节（20 分钟）</div>
+                <div class="agenda-desc en">New moderator. 3 voices: launched with no revenue / launched with paying users / scrapped the product entirely.</div>
+                <div class="agenda-desc zh">新主持人。三种声音：发布了但没有营收 / 有付费用户 / 完全放弃了产品。</div>
+              </div>
+            </div>
+            <div class="agenda-row">
+              <div class="agenda-time">7:55</div>
+              <div>
+                <div class="agenda-title en">⚡ ChronoAI's Distribution Machine</div>
+                <div class="agenda-title zh">⚡ ChronoAI 的分发机器</div>
+                <div class="agenda-desc en">Marketing team takes the stage. AI automation stack. How we find and convert users. Specific, honest, reproducible.</div>
+                <div class="agenda-desc zh">市场团队登台。AI 自动化技术栈。我们如何寻找并转化用户。具体、诚实、可复现。</div>
+              </div>
+            </div>
+            <div class="agenda-row">
+              <div class="agenda-time">8:10</div>
+              <div>
+                <div class="agenda-title en">🎤 Community Demos × 3</div>
+                <div class="agenda-title zh">🎤 社区演示 × 3</div>
+                <div class="agenda-desc en">Agents/automation focus. API cost disclosed. Open floor: "Would you deploy this?"</div>
+                <div class="agenda-desc zh">聚焦智能体/自动化。披露 API 成本。开放讨论："你会部署这个吗？"</div>
+              </div>
+            </div>
+            <div class="agenda-row">
+              <div class="agenda-time">8:55</div>
+              <div>
+                <div class="agenda-title en">🌟 Builder of the Month (5 min)</div>
+                <div class="agenda-title zh">🌟 本月创造者（5 分钟）</div>
+                <div class="agenda-desc en">First community spotlight. Their journey, not just their product.</div>
+                <div class="agenda-desc zh">首个社区聚焦时刻。他们的旅程，而不只是他们的产品。</div>
+              </div>
+            </div>
+            <div class="agenda-row">
+              <div class="agenda-time">9:05</div>
+              <div>
+                <div class="agenda-title en">🍻 Networking</div>
+                <div class="agenda-title zh">🍻 交流</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════════
+         SLIDE 7 · FAN'S ROLE
+    ══════════════════════════════════════ -->
+    <div class="slide" id="slide-6">
+      <span class="slide-label en">07 / 08 · Fan's Role</span>
+      <span class="slide-label zh">07 / 08 · Fan 的角色</span>
+
+      <div class="anim" style="margin-bottom: 6px;">
+        <p class="eyebrow en">This is for you</p>
+        <p class="eyebrow zh">这是为你而设的</p>
+      </div>
+      <div class="anim" style="margin-bottom: 36px;">
+        <h2 class="en">We're not asking you to put your name on a banner. We're asking you to <span class="amber">help build something real.</span></h2>
+        <h2 class="zh">我们不是请你把名字印在横幅上。我们是邀请你<span class="amber">一起打造真正有价值的东西。</span></h2>
+      </div>
+
+      <div class="anim grid-2" style="margin-bottom: 20px;">
+        <div class="card card-amber">
+          <div style="font-size: 15px; font-weight: 700; color: var(--amber); margin-bottom: 12px;" class="en">🎙️ Founding Moderator</div>
+          <div style="font-size: 15px; font-weight: 700; color: var(--amber); margin-bottom: 12px;" class="zh">🎙️ 创始主持人</div>
+          <ul class="list">
+            <li><span class="arr">→</span><span class="en">Moderate the Hot Topic Debate for the first 2–3 editions</span><span class="zh">主持前 2–3 期的热点辩论环节</span></li>
+            <li><span class="arr">→</span><span class="en">Your neutrality makes the debate credible in a way no ChronoAI employee can</span><span class="zh">你的中立立场使辩论具有 ChronoAI 员工无法替代的公信力</span></li>
+            <li><span class="arr">→</span><span class="en">Co-curator of hot topics — your read on Singapore's AI community shapes every edition</span><span class="zh">热点话题联合策划人——你对新加坡 AI 社区的判断将塑造每一期活动</span></li>
+          </ul>
+        </div>
+        <div class="card">
+          <div style="font-size: 15px; font-weight: 700; color: var(--text); margin-bottom: 12px;" class="en">✨ What you get</div>
+          <div style="font-size: 15px; font-weight: 700; color: var(--text); margin-bottom: 12px;" class="zh">✨ 你将获得的</div>
+          <ul class="list">
+            <li><span class="arr">→</span><span class="en">Named co-curator of Builder Nights from day one — your brand associated with a growing series</span><span class="zh">从第一天起即为 Builder Nights 的联合策划人——你的品牌与一个成长中的系列绑定</span></li>
+            <li><span class="arr">→</span><span class="en">5 personal invite spots per edition — bring the people you want in the room</span><span class="zh">每期 5 个个人邀请名额——邀请你想带进来的人</span></li>
+            <li><span class="arr">→</span><span class="en">Access to 50 curated AI builders per event + the growing WhatsApp community</span><span class="zh">每场活动 50 位精选 AI 创造者 + 持续增长的 WhatsApp 社区</span></li>
+            <li><span class="arr">→</span><span class="en">First right of collaboration when the hackathon launches — you helped build the community that makes it possible</span><span class="zh">黑客松启动时的第一合作权——你帮助建立了使其成为可能的社区</span></li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="anim">
+        <div class="card" style="border-color: rgba(245,158,11,0.15); background: rgba(245,158,11,0.03); padding: 16px 22px;">
+          <p style="font-size: 14px; color: var(--muted); font-style: italic; line-height: 1.65;" class="en">"We want Fan's experience to shape what topics we programme, what formats work, and what mistakes to avoid. Not a logo on a banner — a co-creator from the start."</p>
+          <p style="font-size: 14px; color: var(--muted); font-style: italic; line-height: 1.65;" class="zh">"我们希望 Fan 的经验能影响我们策划的话题、有效的形式，以及需要避免的错误。不是横幅上的一个 logo——而是从一开始就是共同创造者。"</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════════
+         SLIDE 8 · THE ASK
+    ══════════════════════════════════════ -->
+    <div class="slide" id="slide-7">
+      <span class="slide-label en">08 / 08 · The Ask</span>
+      <span class="slide-label zh">08 / 08 · 我们的问题</span>
+
+      <div class="anim" style="margin-bottom: 6px;">
+        <p class="eyebrow en">Let's talk</p>
+        <p class="eyebrow zh">我们来聊聊</p>
+      </div>
+      <div class="anim" style="margin-bottom: 36px;">
+        <h2 class="en">Four honest questions.<br/>We're here to listen.</h2>
+        <h2 class="zh">四个真诚的问题。<br/>我们来听你说。</h2>
+      </div>
+
+      <div class="anim grid-2">
+        <div class="card" style="border-left: 2px solid var(--amber);">
+          <div style="font-size: 11px; font-weight: 700; color: var(--amber); letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 8px;">01</div>
+          <h3 style="margin-bottom: 8px;" class="en">Will you moderate?</h3>
+          <h3 style="margin-bottom: 8px;" class="zh">你愿意担任主持人吗？</h3>
+          <p style="font-size: 13px; color: var(--muted); line-height: 1.55;" class="en">Will you moderate the Hot Topic Debate for Editions 1–3? Your experience and neutrality make the debate credible.</p>
+          <p style="font-size: 13px; color: var(--muted); line-height: 1.55;" class="zh">你愿意主持第 1–3 期的热点辩论吗？你的经验和中立立场赋予辩论真正的公信力。</p>
+        </div>
+        <div class="card" style="border-left: 2px solid var(--amber);">
+          <div style="font-size: 11px; font-weight: 700; color: var(--amber); letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 8px;">02</div>
+          <h3 style="margin-bottom: 8px;" class="en">What are we missing?</h3>
+          <h3 style="margin-bottom: 8px;" class="zh">我们遗漏了什么？</h3>
+          <p style="font-size: 13px; color: var(--muted); line-height: 1.55;" class="en">You've run events in Singapore's AI scene. Where are we being naive? Where is there a gap we haven't seen?</p>
+          <p style="font-size: 13px; color: var(--muted); line-height: 1.55;" class="zh">你在新加坡 AI 圈子里办过活动。我们哪里想得太简单了？有什么空白是我们还没看到的？</p>
+        </div>
+        <div class="card" style="border-left: 2px solid var(--subtle);">
+          <div style="font-size: 11px; font-weight: 700; color: var(--muted); letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 8px;">03</div>
+          <h3 style="margin-bottom: 8px;" class="en">Who should be in the room?</h3>
+          <h3 style="margin-bottom: 8px;" class="zh">谁应该在这个房间里？</h3>
+          <p style="font-size: 13px; color: var(--muted); line-height: 1.55;" class="en">Who from your network should be at Edition 1? We'll give you 5 personal invite spots to fill however you want.</p>
+          <p style="font-size: 13px; color: var(--muted); line-height: 1.55;" class="zh">你网络中谁应该参加第一期？我们给你 5 个个人邀请名额，你来决定邀请谁。</p>
+        </div>
+        <div class="card" style="border-left: 2px solid var(--subtle);">
+          <div style="font-size: 11px; font-weight: 700; color: var(--muted); letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 8px;">04</div>
+          <h3 style="margin-bottom: 8px;" class="en">Where do you see yourself?</h3>
+          <h3 style="margin-bottom: 8px;" class="zh">你如何看待自己的角色？</h3>
+          <p style="font-size: 13px; color: var(--muted); line-height: 1.55;" class="en">Is there a role in this that genuinely excites you? We want this to be a real co-creation, not a one-sided ask.</p>
+          <p style="font-size: 13px; color: var(--muted); line-height: 1.55;" class="zh">这里面有没有一个角色真正让你感到兴奋？我们希望这是真正的共同创造，而不是单方面的请求。</p>
+        </div>
+      </div>
+
+      <div class="anim" style="margin-top: 24px; text-align: center;">
+        <p style="font-size: 14px; color: var(--muted);" class="en">Builder Nights by ChronoAI · April 2026 · Singapore</p>
+        <p style="font-size: 14px; color: var(--muted);" class="zh">Builder Nights by ChronoAI · 2026年4月 · 新加坡</p>
+      </div>
+    </div>
+
+  </div><!-- /deck -->
+
+  <!-- Navigation -->
+  <div class="nav">
+    <button class="nav-btn" id="prev-btn" onclick="navigate(-1)" disabled>&#8592;</button>
+    <div class="dots" id="dots"></div>
+    <button class="nav-btn" id="next-btn" onclick="navigate(1)">&#8594;</button>
+  </div>
+
+  <script>
+    const TOTAL = 8;
+    let current = 0;
+
+    // Build dots
+    const dotsEl = document.getElementById('dots');
+    for (let i = 0; i < TOTAL; i++) {
+      const d = document.createElement('div');
+      d.className = 'dot' + (i === 0 ? ' active' : '');
+      d.onclick = () => goTo(i);
+      dotsEl.appendChild(d);
+    }
+
+    function goTo(n, direction) {
+      if (n < 0 || n >= TOTAL || n === current) return;
+
+      const slides = document.querySelectorAll('.slide');
+      const prev = slides[current];
+      const next = slides[n];
+      const dir = direction !== undefined ? direction : (n > current ? 1 : -1);
+
+      // Exit current
+      prev.classList.remove('active');
+      prev.classList.add('exit');
+      setTimeout(() => { prev.classList.remove('exit'); }, 460);
+
+      // Enter next
+      next.style.transform = dir > 0 ? 'translateX(32px)' : 'translateX(-32px)';
+      next.style.opacity = '0';
+      next.classList.add('active');
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          next.style.transform = '';
+          next.style.opacity = '';
+        });
+      });
+
+      current = n;
+      updateUI();
+    }
+
+    function navigate(dir) { goTo(current + dir, dir); }
+
+    function updateUI() {
+      // Dots
+      document.querySelectorAll('.dot').forEach((d, i) => {
+        d.classList.toggle('active', i === current);
+      });
+      // Buttons
+      document.getElementById('prev-btn').disabled = current === 0;
+      document.getElementById('next-btn').disabled = current === TOTAL - 1;
+      // Progress
+      document.getElementById('progress').style.width = ((current + 1) / TOTAL * 100) + '%';
+    }
+
+    // Keyboard
+    document.addEventListener('keydown', e => {
+      if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === ' ') { e.preventDefault(); navigate(1); }
+      if (e.key === 'ArrowLeft'  || e.key === 'ArrowUp')  { e.preventDefault(); navigate(-1); }
+    });
+
+    // Touch swipe
+    let touchStartX = 0;
+    document.addEventListener('touchstart', e => { touchStartX = e.touches[0].clientX; });
+    document.addEventListener('touchend', e => {
+      const dx = e.changedTouches[0].clientX - touchStartX;
+      if (Math.abs(dx) > 50) navigate(dx < 0 ? 1 : -1);
+    });
+
+    // Language
+    function setLang(lang) {
+      document.body.classList.toggle('zh', lang === 'zh');
+      document.getElementById('btn-en').classList.toggle('active', lang === 'en');
+      document.getElementById('btn-zh').classList.toggle('active', lang === 'zh');
+    }
+
+    // Init progress
+    updateUI();
+  </script>
+</body>
+</html>
